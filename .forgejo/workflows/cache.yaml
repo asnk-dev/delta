@@ -1,0 +1,84 @@
+name: Build and cache
+'on':
+  push:
+  workflow_dispatch:
+concurrency:
+  group: 'build-and-cache-${{ github.ref }}'
+  cancel-in-progress: true
+env:
+  CACHIX_CACHE_NAME: delta
+jobs:
+  build:
+    runs-on: nixos-latest
+    timeout-minutes: 120
+    enable-openid-connect: true
+    steps:
+      - name: Install Node.js action runtime and tools
+        shell: sh
+        run: |
+          set -eu
+          tool_paths="$(nix build --no-link --print-out-paths nixpkgs#nodejs_24 nixpkgs#git nixpkgs#'curl' nixpkgs#'jq' nixpkgs#coreutils nixpkgs#bash nixpkgs#gnutar nixpkgs#gzip)"
+          for path in $tool_paths; do
+            printf '%s/bin\n' "$path" >> "$FORGEJO_PATH"
+          done
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate Cachix configuration
+        env:
+          CACHIX_AUTH_TOKEN: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CACHIX_AUTH_TOKEN" || { echo 'CACHIX_AUTH_TOKEN repository secret is required' >&2; exit 1; }
+      - name: Validate niks3 OIDC configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" && test -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" || { echo 'Forgejo OIDC ID token is required for niks3 upload' >&2; exit 1; }
+      - name: Set up niks3 cache
+        id: niks3
+        uses: https://github.com/Mic92/niks3-action@6d24bc1d87acdfac8e5dc3266f7b28ae99051adf # v1.5.0
+        with:
+          server-url: https://amber.asnk.io
+          substituter: https://cache.asnk.io
+      - name: Validate niks3 upload authentication
+        env:
+          NIKS3_AUTH_TOKEN_SCRIPT: '${{ steps.niks3.outputs.auth-token-script }}'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$NIKS3_AUTH_TOKEN_SCRIPT" || { echo 'The niks3 server must configure an OIDC audience for this Forgejo instance' >&2; exit 1; }
+      - name: Evaluate every supported system
+        shell: bash
+        run: nix flake check --accept-flake-config --all-systems --no-build
+      - name: Build and smoke test delta
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(nix build --accept-flake-config --print-build-logs --out-link result --print-out-paths .#delta)"
+          "$output/bin/delta" --version
+          "$output/bin/delta-app" --version
+          printf 'path=%s\n' "$output" >> "$FORGEJO_OUTPUT"
+      # Upload explicitly so outputs already in the runner's store reach both caches.
+      - name: Upload package closure to niks3
+        env:
+          NIKS3_BINARY_DIR: '${{ steps.niks3.outputs.binary-dir }}'
+          NIKS3_AUTH_TOKEN_SCRIPT: '${{ steps.niks3.outputs.auth-token-script }}'
+          DELTA_OUTPUT: '${{ steps.build.outputs.path }}'
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$NIKS3_BINARY_DIR/niks3" push --server-url https://amber.asnk.io \
+            --auth-token-script "$NIKS3_AUTH_TOKEN_SCRIPT" "$DELTA_OUTPUT"
+      - name: Upload package closure to Cachix
+        env:
+          CACHIX_AUTH_TOKEN: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+          DELTA_OUTPUT: '${{ steps.build.outputs.path }}'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cachix_path="$(nix build --inputs-from . --no-link --print-out-paths nixpkgs#cachix)"
+          "$cachix_path/bin/cachix" push "$CACHIX_CACHE_NAME" "$DELTA_OUTPUT"

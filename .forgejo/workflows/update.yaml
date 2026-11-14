@@ -1,0 +1,67 @@
+name: Update delta
+'on':
+  schedule:
+    # Forgejo uses UTC: 19:00 UTC is 03:00 the next day in Asia/Shanghai.
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+concurrency:
+  group: update-delta
+jobs:
+  update:
+    runs-on: nixos-latest
+    timeout-minutes: 120
+    steps:
+      - name: Install Node.js action runtime and tools
+        shell: sh
+        run: |
+          set -eu
+          tool_paths="$(nix build --no-link --print-out-paths nixpkgs#nodejs_24 nixpkgs#git nixpkgs#'curl' nixpkgs#'jq' nixpkgs#coreutils nixpkgs#bash)"
+          for path in $tool_paths; do
+            printf '%s/bin\n' "$path" >> "$FORGEJO_PATH"
+          done
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Update delta to the latest stable release
+        id: update
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(nix run --accept-flake-config .#update)"
+          printf 'version=%s\n' "$version" >> "$FORGEJO_OUTPUT"
+      - name: Build and smoke test delta
+        if: steps.update.outputs.version != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(nix build --accept-flake-config --print-build-logs --out-link result --print-out-paths .#delta)"
+          "$output/bin/delta" --version
+          "$output/bin/delta-app" --version
+      - name: Push update to main
+        if: steps.update.outputs.version != ''
+        env:
+          TOKEN: '${{ github.token }}'
+          VERSION: '${{ steps.update.outputs.version }}'
+          GIT_TERMINAL_PROMPT: '0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git -c user.name='Forgejo Actions' -c user.email='forgejo-actions@noreply.forge.asnk.io' \
+            commit --signoff --only -m "chore(app): update delta to $VERSION" -- sources.json
+          auth="$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraHeader="Authorization: basic $auth" push origin HEAD:main
+      # Pushes by the automatic token do not trigger workflows.
+      - name: Start build and cache
+        if: steps.update.outputs.version != ''
+        env:
+          TOKEN: '${{ github.token }}'
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsS -X POST \
+            -H "Authorization: token $TOKEN" \
+            -H 'Content-Type: application/json' \
+            -d '{"ref":"main"}' \
+            "$FORGEJO_SERVER_URL/api/v1/repos/$FORGEJO_REPOSITORY/actions/workflows/cache.yaml/dispatches"

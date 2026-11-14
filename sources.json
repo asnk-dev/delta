@@ -1,0 +1,13 @@
+{
+  "version": "0.26.1",
+  "systems": {
+    "x86_64-linux": {
+      "url": "https://releases.delta.dev/releases/stable/0.26.1/delta-linux-x86_64.tar.gz",
+      "hash": "sha256-5JFdgf0wPtt9Wb6/9EYPj6i+wmDeFKZ0EYfQQ3T5Ym4="
+    },
+    "aarch64-linux": {
+      "url": "https://releases.delta.dev/releases/stable/0.26.1/delta-linux-aarch64.tar.gz",
+      "hash": "sha256-uQmaJGN2wwRkIyEiP8mgasZZWqN9CrWzSNnRxKcELl8="
+    }
+  }
+}
