@@ -20,7 +20,7 @@ Add the flake to a NixOS or Home Manager configuration:
 
 ```nix
 inputs.delta = {
-  url = "git+https://forge.asnk.io/sugar/delta.git";
+  url = "git+https://github.com/asaineko/delta.git";
   inputs.nixpkgs.follows = "nixpkgs";
 };
 ```
