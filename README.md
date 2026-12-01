@@ -34,20 +34,20 @@ Use the same Nixpkgs input as the host graphics stack. Older package glibc versi
 The package uses Nixpkgs libraries, preserves the Wayland/Vulkan/EGL runtime paths, and disables the built-in updater.
 The desktop entry uses `delta open %U` to forward links through the CLI.
 
-## Forgejo automation
+## GitHub Actions
 
 - `update.yaml` checks the latest stable release every day at **03:00 Asia/Shanghai** (`0 19 * * *` UTC). It builds and checks a changed release, pushes a signed-off update of `sources.json` to `main`, then dispatches `cache.yaml`.
-- `cache.yaml` runs on every push and supports manual dispatch. It evaluates both architectures, builds the native architecture on `nixos-latest`, checks both executables, and uploads the output closure to both caches.
-- The workflows use the same runner and authentication conventions as [sugar/magpie](https://forge.asnk.io/sugar/magpie/src/branch/main/.forgejo/workflows).
+- `cache.yaml` runs on every push and supports manual dispatch. It evaluates both architectures, builds `x86_64-linux` on `ubuntu-latest`, and checks both executables. The niks3 action uploads new builds to Amber. The Cachix step pushes the package closure even when Nix reuses the output.
+- The workflows follow the GitHub Actions setup in [asnk-dev/magpie](https://github.com/asnk-dev/magpie/tree/main/.github/workflows).
 
 Cache destinations:
 
-- `https://cache.asnk.io`, uploaded through `https://amber.asnk.io` with Forgejo OIDC.
+- `https://cache.asnk.io`, uploaded through `https://amber.asnk.io` with GitHub Actions OIDC.
 - `https://delta.cachix.org`, uploaded with the repository secret `CACHIX_AUTH_TOKEN`. The token must have write access to the `delta` cache.
 
-Enable repository Actions and provide a `nixos-latest` runner with Nix and flakes enabled.
-The automatic Forgejo token must allow pushing to `main` and dispatching workflows.
-Amber must authorize this repository's Forgejo OIDC claims. Its issuer-specific configuration advertises audience `https://amber.asnk.io`.
+Enable GitHub Actions. The workflows install Nix on GitHub-hosted runners.
+Branch rules for `main` must allow the update job to push with `GITHUB_TOKEN`. The job requests `contents: write` to push and `actions: write` to dispatch `cache.yaml`.
+Amber must authorize this repository's GitHub OIDC claims for the issuer `https://token.actions.githubusercontent.com` and audience `https://amber.asnk.io`.
 Cachix credentials and the repository's Amber authorization are deployment settings; they are not stored in this repository.
 
 Builds follow the runner's native architecture. Supporting both architectures in the package does not make a single native runner build both.

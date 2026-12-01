@@ -1,7 +1,7 @@
 # Agent Rules
 
 This repository packages the official Delta Linux binaries for Nix and maintains
-Forgejo workflows for release updates and binary-cache uploads.
+GitHub Actions workflows for release updates and binary-cache uploads.
 
 Adapted from [Nexus Agent Rules](https://github.com/ignisnet/nexus/blob/main/AGENTS.md).
 
@@ -42,11 +42,11 @@ Adapted from [Nexus Agent Rules](https://github.com/ignisnet/nexus/blob/main/AGE
   separately from version checks.
 - For updater changes, check the update and no-change paths with a temporary
   manifest. For workflow changes, validate YAML and embedded shell commands.
-- Read `README.md` for package commands and Forgejo deployment requirements.
+- Read `README.md` for package commands and GitHub Actions deployment requirements.
 
 ## Secrets and Cache Uploads
 
-- Supply credentials through environment variables or Forgejo repository secrets.
+- Supply credentials through environment variables or GitHub Actions secrets.
   Keep secret values out of files, logs, and commits.
 - Keep public release and cache endpoints in configuration; they are not secrets.
 - Preserve OIDC authentication for Amber and the Cachix token reference in CI.
