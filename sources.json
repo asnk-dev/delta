@@ -1,13 +1,13 @@
 {
-  "version": "0.29.3",
+  "version": "0.30.1",
   "systems": {
     "x86_64-linux": {
-      "url": "https://releases.delta.dev/releases/stable/0.29.3/delta-linux-x86_64.tar.gz",
-      "hash": "sha256-d8b7PsdRRb1ylE894ob/9FckGolUU/Nx6rx9cIhzByU="
+      "url": "https://releases.delta.dev/releases/stable/0.30.1/delta-linux-x86_64.tar.gz",
+      "hash": "sha256-HDOa7cHCpy+MZ4ATeeF3LS0RojxQdydF1h6dghVtSmk="
     },
     "aarch64-linux": {
-      "url": "https://releases.delta.dev/releases/stable/0.29.3/delta-linux-aarch64.tar.gz",
-      "hash": "sha256-bXOVBZUUyM6jp+uPY6FP3CTNOFsZCyPt4eoOAabAluk="
+      "url": "https://releases.delta.dev/releases/stable/0.30.1/delta-linux-aarch64.tar.gz",
+      "hash": "sha256-0vkHphu2H5NlC8isQU8ddfpNmeK2Qyzn/2rL3Q+tOU0="
     }
   }
 }
